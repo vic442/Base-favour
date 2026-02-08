@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+/**
+ * @title TheFirstFavour
+ * @dev A social credit and mutual debt protocol for the Base L2.
+ */
+contract BaseFavour is Ownable {
+    struct Favour {
+        address benefactor;
+        string description;
+        uint256 timestamp;
+        bool isRedeemed;
+    }
+
+    // Mapping from recipient to their list of owed favours
+    mapping(address => Favour[]) public favoursOwed;
+    // Reputation score based on favours granted
+    mapping(address => uint256) public reputationScore;
+
+    event FavourGranted(address indexed benefactor, address indexed recipient, string description);
+    event FavourRedeemed(address indexed recipient, uint256 favourIndex);
+
+    constructor() Ownable(msg.sender) {}
+
+    /**
+     * @notice Grant a favour to another user for their help.
+     */
+    function grantFavour(address _recipient, string calldata _description) external {
+        require(_recipient != msg.sender, "You cannot owe yourself a favour");
+
+        favoursOwed[_recipient].push(Favour({
+            benefactor: msg.sender,
+            description: _description,
+            timestamp: block.timestamp,
+            isRedeemed: false
+        }));
+
+        reputationScore[msg.sender]++;
+        emit FavourGranted(msg.sender, _recipient, _description);
+    }
+
+    /**
+     * @notice Redeem a favour once the benefactor has "paid it back."
+     */
+    function redeemFavour(uint256 _index) external {
+        Favour storage f = favoursOwed[msg.sender][_index];
+        require(!f.isRedeemed, "Favour already redeemed");
+
+        f.isRedeemed = true;
+        emit FavourRedeemed(msg.sender, _index);
+    }
+
+    function getFavourCount(address _user) public view returns (uint256) {
+        return favoursOwed[_user].length;
+    }
+}
